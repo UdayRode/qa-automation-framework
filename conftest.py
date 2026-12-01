@@ -3,6 +3,8 @@ from playwright.sync_api import expect
 from pages.login_page import LoginPage
 import os
 from dotenv import load_dotenv
+from pages.inventory_page import InventoryPage
+from pages.cart_page import CartPage
 
 load_dotenv()
 
@@ -35,11 +37,43 @@ def fake_browser():
 #     expect(page.get_by_text("Products")).to_be_visible()
 #     return page
 
+# @pytest.fixture
+# def logged_in_page(page):
+#     login_page = LoginPage(page)                                                    # 1. call the chef
+#     login_page.open()                                                               # 2. open the login page
+#     # login_page.login("standard_user", "secret_sauce")                             # 3. log in
+#     login_page.login(os.getenv("SAUCE_USERNAME"), os.getenv("SAUCE_PASSWORD"))  
+#     expect(page).to_have_url("/inventory.html")                                     # 4. make sure it worked
+#     return page                                                                     # 5. serve the dish 🍽️
+
+
 @pytest.fixture
-def logged_in_page(page):
-    login_page = LoginPage(page)                                                    # 1. call the chef
-    login_page.open()                                                               # 2. open the login page
-    # login_page.login("standard_user", "secret_sauce")                             # 3. log in
-    login_page.login(os.getenv("SAUCE_USERNAME"), os.getenv("SAUCE_PASSWORD"))  
-    expect(page).to_have_url("/inventory.html")                                     # 4. make sure it worked
-    return page                                                                     # 5. serve the dish 🍽️
+def logged_in_page(new_context, auth_state):
+    context = new_context(storage_state=auth_state)   # 🎟️ open a window WITH the saved login
+    page = context.new_page()
+    page.goto("/inventory.html")                      # go straight in, no login screen!
+    return page
+
+
+@pytest.fixture(scope="session")
+def auth_state(browser, base_url):
+    context = browser.new_context(base_url=base_url)
+    page = context.new_page()
+    login_page = LoginPage(page)
+    login_page.open()
+    login_page.login(os.getenv("SAUCE_USERNAME"), os.getenv("SAUCE_PASSWORD"))
+    expect(page).to_have_url("/inventory.html")
+
+    context.storage_state(path=".auth/state.json")
+    context.close()
+    return ".auth/state.json"
+
+
+@pytest.fixture
+def checkout_page_ready(logged_in_page):
+    inventory = InventoryPage(logged_in_page)
+    inventory.add_first_item_to_cart()
+    inventory.open_cart()
+    CartPage(logged_in_page).go_to_checkout()
+    expect(logged_in_page).to_have_url("/checkout-step-one.html")
+    return logged_in_page
