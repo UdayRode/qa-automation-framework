@@ -5,6 +5,7 @@ import os
 from dotenv import load_dotenv
 from pages.inventory_page import InventoryPage
 from pages.cart_page import CartPage
+import yaml
 
 load_dotenv()
 
@@ -77,3 +78,24 @@ def checkout_page_ready(logged_in_page):
     CartPage(logged_in_page).go_to_checkout()
     expect(logged_in_page).to_have_url("/checkout-step-one.html")
     return logged_in_page
+
+
+#code for reading the environment from command line and yaml file
+def pytest_addoption(parser):
+    parser.addoption("--env", default="qa", help="qa or staging")   # 🆕 new command option
+
+
+@pytest.fixture(scope="session")
+def env_config(request):
+    env = request.config.getoption("--env")              # 👂 read what you typed
+    with open("config/environments.yaml") as f:
+        all_envs = yaml.safe_load(f)                     # 📖 read the YAML file
+    return all_envs[env]                                 # 🎯 pick that environment
+
+
+@pytest.fixture(scope="session")
+def base_url(env_config):
+    return env_config["base_url"]                        # 🔁 replaces the one in pyproject
+
+def pytest_addoption(parser):
+    parser.addoption("--env", default="qa", choices=["qa", "staging"], help="qa or staging")
