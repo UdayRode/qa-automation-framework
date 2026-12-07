@@ -80,9 +80,9 @@ def checkout_page_ready(logged_in_page):
     return logged_in_page
 
 
-#code for reading the environment from command line and yaml file
-def pytest_addoption(parser):
-    parser.addoption("--env", default="qa", help="qa or staging")   # 🆕 new command option
+# #code for reading the environment from command line and yaml file
+# def pytest_addoption(parser):
+#     parser.addoption("--env", default="qa", help="qa or staging")   # 🆕 new command option
 
 
 @pytest.fixture(scope="session")
