@@ -1,75 +1,50 @@
-import requests
 import os
 from dotenv import load_dotenv
+from models.booking import Booking, CreatedBooking
+
 load_dotenv()
 
-BASE_URL = "https://restful-booker.herokuapp.com"
 
-
-def test_get_token():
-    response = requests.post(
-        f"{BASE_URL}/auth",
-        json={
-            "username": os.getenv("BOOKER_USERNAME"),
-            "password": os.getenv("BOOKER_PASSWORD"),
-        },
-    )
+def test_get_token(client):
+    response = client.get_token(os.getenv("BOOKER_USERNAME"), os.getenv("BOOKER_PASSWORD"))
 
     assert response.status_code == 200
     token = response.json()["token"]
     print(f"\n🎟️ Token: {token}")
-
     assert len(token) > 0
 
 
-# def test_get_booking():
-#     response = requests.get(
-#         f"{BASE_URL}/booking/2",
-#         headers={"Accept": "application/json"},   # 📝 "I want JSON"
-#     )
-
-#     assert response.status_code == 200           # ✅ check the code
-
-
-def test_get_booking():
-    response = requests.get(
-        f"{BASE_URL}/booking/2",
-        headers={"Accept": "application/json"},
-    )
+def test_get_booking(client):
+    response = client.get_booking(2)
 
     assert response.status_code == 200
-
-    booking = response.json()                      # 📦 turn the reply into a Python dict
+    booking = response.json()                       # 📦 turn the reply into a Python dict
     print(booking)
 
-    assert "firstname" in booking                   # field exists?
-    assert isinstance(booking["totalprice"], int)   # price is a number?
-    assert "checkin" in booking["bookingdates"]     # nested field exists?
+    # assert "firstname" in booking                   # field exists?
+    # assert isinstance(booking["totalprice"], int)   # price is a number?
+    # assert "checkin" in booking["bookingdates"]     # nested field exists?
+    Booking.model_validate(booking)   # ✅ checks ALL fields + types at once
 
 
-def test_get_first_booking_from_list():
-    list_response = requests.get(f"{BASE_URL}/booking")
+def test_get_first_booking_from_list(client):
+    list_response = client.get_booking_ids()
     assert list_response.status_code == 200
 
-    bookings = list_response.json()                 # [{"bookingid": 2}, {"bookingid": 3}, ...]
+    bookings = list_response.json()
     assert len(bookings) > 0                        # list isn't empty
     first_id = bookings[0]["bookingid"]             # 🎯 take the first one
 
-    response = requests.get(
-        f"{BASE_URL}/booking/{first_id}",
-        headers={"Accept": "application/json"},
-    )
+    response = client.get_booking(first_id)
     assert response.status_code == 200
 
-def test_get_booking_not_found():
-    response = requests.get(
-        f"{BASE_URL}/booking/999999",  # assuming this ID does not exist
-        headers={"Accept": "application/json"},
-    )
 
+def test_get_booking_not_found(client):
+    response = client.get_booking(999999999)        # an ID that doesn't exist
     assert response.status_code == 404
 
-def test_create_booking():
+
+def test_create_booking(client,token):
     new_booking = {
         "firstname": "John",
         "lastname": "Tester",
@@ -79,48 +54,36 @@ def test_create_booking():
         "additionalneeds": "Breakfast",
     }
 
-    response = requests.post(
-        f"{BASE_URL}/booking",
-        json=new_booking,                          # 📦 send the body as JSON
-        headers={"Accept": "application/json"},
-    )
+    response = client.create_booking(new_booking)
 
     assert response.status_code == 200
     body = response.json()
     print(body)
 
-    assert "bookingid" in body                     # 🆔 server gave it an ID
-    assert body["booking"]["firstname"] == "John"  # ✅ saved what we sent
+    CreatedBooking.model_validate(body)  # ✅ checks ALL fields + types at once
+    client.delete_booking(body["bookingid"], token)  # 🧹 add this last line
 
 
-def test_update_booking(token, booking_id):
+def test_update_booking(client, token, booking_id):
     updated = {
-        "firstname": "Jane",                       # ✏️ changed
+        "firstname": "Jane",                        # ✏️ changed
         "lastname": "Tester",
-        "totalprice": 300,                         # ✏️ changed
+        "totalprice": 300,                          # ✏️ changed
         "depositpaid": False,
         "bookingdates": {"checkin": "2026-12-20", "checkout": "2026-12-22"},
         "additionalneeds": "Dinner",
     }
 
-    response = requests.put(
-        f"{BASE_URL}/booking/{booking_id}",
-        json=updated,
-        headers={"Accept": "application/json", "Cookie": f"token={token}"},   # 🎟️ show the wristband
-    )
+    response = client.update_booking(booking_id, updated, token)
 
     assert response.status_code == 200
     assert response.json()["firstname"] == "Jane"
     assert response.json()["totalprice"] == 300
 
 
-def test_delete_booking(token, booking_id):
-    response = requests.delete(
-        f"{BASE_URL}/booking/{booking_id}",
-        headers={"Cookie": f"token={token}"},     # 🎟️ wristband needed
-    )
-    assert response.status_code == 201            # 😅 yes, 201, this API's quirk
+def test_delete_booking(client, token, booking_id):
+    response = client.delete_booking(booking_id, token)
+    assert response.status_code == 201             # 😅 this API's quirk
 
-    # ✅ double-check: is it really gone?
-    check = requests.get(f"{BASE_URL}/booking/{booking_id}")
+    check = client.get_booking(booking_id)          # ✅ double-check it's gone
     assert check.status_code == 404

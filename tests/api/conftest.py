@@ -1,38 +1,34 @@
 import os
 import pytest
-import requests
 from dotenv import load_dotenv
+from clients.booking_client import BookingClient
 
 load_dotenv()
 
-BASE_URL = "https://restful-booker.herokuapp.com"
+NEW_BOOKING = {
+    "firstname": "John",
+    "lastname": "Tester",
+    "totalprice": 150,
+    "depositpaid": True,
+    "bookingdates": {"checkin": "2026-12-20", "checkout": "2026-12-22"},
+    "additionalneeds": "Breakfast",
+}
 
 
 @pytest.fixture(scope="session")
-def token():
-    response = requests.post(
-        f"{BASE_URL}/auth",
-        json={"username": os.getenv("BOOKER_USERNAME"), "password": os.getenv("BOOKER_PASSWORD")},
-    )
-    return response.json()["token"]               # 🎟️ log in once per run
+def client(env_config):                                   # 🌍 uses your --env setting!
+    return BookingClient(env_config["api_url"])
+
+
+@pytest.fixture(scope="session")
+def token(client):
+    response = client.get_token(os.getenv("BOOKER_USERNAME"), os.getenv("BOOKER_PASSWORD"))
+    return response.json()["token"]
 
 
 @pytest.fixture
-def booking_id(token):                            # 👈 1. now asks for the token
-    new_booking = {
-        "firstname": "John",
-        "lastname": "Tester",
-        "totalprice": 150,
-        "depositpaid": True,
-        "bookingdates": {"checkin": "2026-12-20", "checkout": "2026-12-22"},
-        "additionalneeds": "Breakfast",
-    }
-    response = requests.post(f"{BASE_URL}/booking", json=new_booking,
-                             headers={"Accept": "application/json"})
+def booking_id(client, token):
+    response = client.create_booking(NEW_BOOKING)
     booking_id = response.json()["bookingid"]
-    yield booking_id                              # 👈 2. ⏸️ the test runs here
-
-    requests.delete(                              # 👈 3. 🧹 cleanup, even if the test fails
-        f"{BASE_URL}/booking/{booking_id}",
-        headers={"Cookie": f"token={token}"},
-    )
+    yield booking_id
+    client.delete_booking(booking_id, token)              # 🧹 cleanup in ONE line
