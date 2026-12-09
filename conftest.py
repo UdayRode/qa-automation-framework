@@ -9,7 +9,7 @@ import yaml
 
 load_dotenv()
 
-@pytest.fixture(scope="session") #scope = how long the fixture lives:
+@pytest.fixture #scope = how long the fixture lives:
 def user():
     print("\n🔧 Creating user...")
     return {"name": "Uday", "age": 25}
@@ -57,7 +57,8 @@ def logged_in_page(new_context, auth_state):
 
 
 @pytest.fixture(scope="session")
-def auth_state(browser, base_url):
+def auth_state(browser, base_url, tmp_path_factory):
+    state_file = tmp_path_factory.mktemp("auth") / "state.json"   # 📁 a private folder per worker
     context = browser.new_context(base_url=base_url)
     page = context.new_page()
     login_page = LoginPage(page)
@@ -65,9 +66,9 @@ def auth_state(browser, base_url):
     login_page.login(os.getenv("SAUCE_USERNAME"), os.getenv("SAUCE_PASSWORD"))
     expect(page).to_have_url("/inventory.html")
 
-    context.storage_state(path=".auth/state.json")
+    context.storage_state(path=state_file)
     context.close()
-    return ".auth/state.json"
+    return state_file
 
 
 @pytest.fixture

@@ -23,7 +23,9 @@ def client(env_config):                                   # 🌍 uses your --env
 @pytest.fixture(scope="session")
 def token(client):
     response = client.get_token(os.getenv("BOOKER_USERNAME"), os.getenv("BOOKER_PASSWORD"))
-    return response.json()["token"]
+    body = response.json()
+    assert "token" in body, f"API login failed: {body}"
+    return body["token"]
 
 
 @pytest.fixture

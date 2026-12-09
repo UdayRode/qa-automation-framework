@@ -14,17 +14,25 @@ def test_get_token(client):
     assert len(token) > 0
 
 
-def test_get_booking(client):
-    response = client.get_booking(2)
+# def test_get_booking(client):
+#     response = client.get_booking(2)
+
+#     assert response.status_code == 200
+#     booking = response.json()                       # 📦 turn the reply into a Python dict
+#     print(booking)
+
+#     # assert "firstname" in booking                   # field exists?
+#     # assert isinstance(booking["totalprice"], int)   # price is a number?
+#     # assert "checkin" in booking["bookingdates"]     # nested field exists?
+#     Booking.model_validate(booking)   # ✅ checks ALL fields + types at once
+
+def test_get_booking(client, booking_id):
+    response = client.get_booking(booking_id)
 
     assert response.status_code == 200
-    booking = response.json()                       # 📦 turn the reply into a Python dict
-    print(booking)
-
-    # assert "firstname" in booking                   # field exists?
-    # assert isinstance(booking["totalprice"], int)   # price is a number?
-    # assert "checkin" in booking["bookingdates"]     # nested field exists?
-    Booking.model_validate(booking)   # ✅ checks ALL fields + types at once
+    booking = Booking.model_validate(response.json())   # ✅ shape and types
+    assert booking.firstname == "John"                  # ✅ the exact value we created
+    assert booking.totalprice == 150
 
 
 def test_get_first_booking_from_list(client):
@@ -61,6 +69,7 @@ def test_create_booking(client,token):
     print(body)
 
     CreatedBooking.model_validate(body)  # ✅ checks ALL fields + types at once
+    assert body["booking"] == new_booking
     client.delete_booking(body["bookingid"], token)  # 🧹 add this last line
 
 

@@ -94,3 +94,4 @@ def test_file_download(page: Page, tmp_path):
     download.save_as(saved_file)                      # 💾 save it to the temp folder
 
     assert saved_file.exists()                        # ✅ the file is really there
+    assert saved_file.stat().st_size > 0              # ✅ the file isn't empty
